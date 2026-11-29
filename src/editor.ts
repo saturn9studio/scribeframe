@@ -332,7 +332,7 @@ export class ScribeFrame {
     this.handleSelectionDragEnd();
     this.captureInteractionPress(event);
     const target = event.target;
-    if (target instanceof HTMLElement && target.closest(".s9-widget")) return;
+    if (target instanceof Element && target.closest(".s9-widget")) return;
     const position = this.renderer.positionAtPoint(event.clientX, event.clientY);
     if (!position) return;
 
