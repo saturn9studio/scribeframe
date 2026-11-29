@@ -305,3 +305,82 @@ describe("widget focus", () => {
     container.remove();
   });
 });
+
+describe("widget pointer presses", () => {
+  type CaretPositionDocument = Document & {
+    caretPositionFromPoint?: (
+      x: number,
+      y: number,
+    ) => { offsetNode: Node; offset: number } | null;
+  };
+
+  it("leaves a press on an SVG icon inside a widget to the widget", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const renderer: WidgetRenderer<unknown> = {
+      mount(host) {
+        const button = document.createElement("button");
+        const icon = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "svg",
+        );
+        button.append(icon);
+        host.append(button);
+        return {
+          update() {},
+          destroy() {
+            host.replaceChildren();
+          },
+        };
+      },
+    };
+    const plugin: EditorPlugin<null> = {
+      id: new PluginId<null>("svg-press"),
+      init: () => null,
+      apply: () => null,
+      widgets: (): readonly WidgetDecoration[] => [
+        {
+          key: "svg-press:icon",
+          placement: "inline",
+          range: {
+            from: { paragraph: 0, offset: 2 },
+            to: { paragraph: 0, offset: 3 },
+          },
+          props: null,
+          render: renderer,
+          selection: "atom",
+        },
+      ],
+    };
+    const editor = new ScribeFrame(container, {
+      content: "abc",
+      plugins: [plugin],
+    });
+    const before = editor.getSelection();
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    let text: Text | null = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.textContent === "ab") text = node as Text;
+    }
+    const caretDocument = document as CaretPositionDocument;
+    const originalCaretPositionFromPoint = caretDocument.caretPositionFromPoint;
+    caretDocument.caretPositionFromPoint = () =>
+      text ? { offsetNode: text, offset: 1 } : null;
+
+    const icon = container.querySelector(".s9-widget svg");
+    expect(icon).not.toBeNull();
+    const press = new MouseEvent("mousedown", {
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    });
+    icon!.dispatchEvent(press);
+
+    expect(press.defaultPrevented).toBe(false);
+    expect(editor.getSelection()).toEqual(before);
+
+    caretDocument.caretPositionFromPoint = originalCaretPositionFromPoint;
+    editor.destroy();
+    container.remove();
+  });
+});
